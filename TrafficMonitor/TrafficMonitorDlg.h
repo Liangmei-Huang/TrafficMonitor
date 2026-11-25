@@ -138,6 +138,10 @@ protected:
 
     string m_connection_name_preferd{ theApp.m_cfg_data.m_connection_name };          //保存用户手动选择的网络连接名称
 
+#ifndef WITHOUT_TEMPERATURE
+    ULONGLONG m_next_hardware_sample{};
+    bool TrySampleHardware();
+#endif
     void DoMonitorAcquisition();    //获取一次监控信息
     static UINT PingThreadCallback(LPVOID dwUser);  //独立的ping线程
     bool m_is_ping_thread_exit{ false };    //ping线程退出标志
