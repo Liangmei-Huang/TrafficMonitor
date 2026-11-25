@@ -435,24 +435,38 @@ BOOL CTaskBarSettingsDlg::OnInitDialog()
     m_default_style_menu.AppendMenu(MF_SEPARATOR);
     m_default_style_menu.AppendMenu(MF_POPUP | MF_STRING, (UINT)m_modify_default_style_menu.m_hMenu, CCommon::LoadText(IDS_MODIFY_PRESET));
 
-    //获取系统中所有显示器（包括主显示器和副显示器）的信息
+    // 获取系统中所有显示器（包括主显示器和副显示器）的信息
     std::vector<MonitorDisplayInfo> displays;
     CTaskbarHelper::GetAllDisplayInfo(displays);
-    //初始化“显示任务栏窗口的显示器”下拉列表，列表项中包含显示器的编号、分辨率和名称
+
+    // 初始化显示器下拉列表，第一项为所有显示器
     m_displays_combo.ResetContent();
+    m_displays_combo.AddString(CCommon::LoadText(IDS_ALL_DISPLAYS));
+
+    // 后续项目按照显示器编号排列，主显示器为第 0 项
     for (const auto& display : displays)
     {
         m_displays_combo.AddString(CTaskbarHelper::GetDisplayDescription(display));
     }
-    //恢复之前选中的显示器，如果之前的配置无效（比如显示器已经被断开）则选中主显示器
-    int cur_display_index = m_data.taskbar_display_index;
-    if (cur_display_index < 0 || cur_display_index >= static_cast<int>(displays.size()))
+
+    // 恢复之前的选择
+    if (m_data.show_taskbar_wnd_in_all_displays)
     {
-        cur_display_index = 0;
+        m_displays_combo.SetCurSel(0);
     }
-    if (!displays.empty())
+    else
     {
-        m_displays_combo.SetCurSel(cur_display_index);
+        int cur_display_index = m_data.taskbar_display_index;
+
+        // 配置无效时回退到主显示器
+        if (cur_display_index < 0 || cur_display_index >= static_cast<int>(displays.size()))
+            cur_display_index = 0;
+
+        // 下拉框第 0 项是“所有显示器”，因此物理显示器索引需要加 1
+        if (!displays.empty())
+            m_displays_combo.SetCurSel(cur_display_index + 1);
+        else
+            m_displays_combo.SetCurSel(0);
     }
 
     //设置是否禁用D2D
@@ -982,12 +996,29 @@ void CTaskBarSettingsDlg::OnBnClickedWin11SettingsButton()
 
 void CTaskBarSettingsDlg::OnCbnSelchangeDisplayToShowTaskbarWndCombo()
 {
-    //下拉列表中各项的顺序与显示器编号的顺序一致
     int combo_index = m_displays_combo.GetCurSel();
-    if (combo_index >= 0)
+
+    if (combo_index < 0)
+        return;
+
+    if (combo_index == 0)
     {
-        m_data.taskbar_display_index = combo_index;
+        // 所有显示器模式
+        m_data.show_taskbar_wnd_in_all_displays = true;
     }
+    else
+    {
+        // 单窗口模式：下拉框索引减 1 即为实际显示器索引
+        m_data.show_taskbar_wnd_in_all_displays = false;
+        m_data.taskbar_display_index = combo_index - 1;
+    }
+
+    // 同步旧版配置字段，兼容旧版本配置读取
+    m_data.show_taskbar_wnd_in_secondary_display =
+        !m_data.show_taskbar_wnd_in_all_displays && m_data.taskbar_display_index > 0;
+
+    m_data.secondary_display_index =
+        (std::max)(0, m_data.taskbar_display_index - 1);
 }
 
 

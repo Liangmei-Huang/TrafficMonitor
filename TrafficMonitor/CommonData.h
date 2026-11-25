@@ -310,7 +310,16 @@ struct TaskBarSettingData : public PublicSettingData
     DisplayItemSet display_item{ TDI_UP, TDI_DOWN };      //任务栏窗口显示的项目
     StringSet plugin_display_item;                  //任务窗口显示的插件项目
 
-    int taskbar_display_index{ 0 };     //任务栏窗口显示在第几个显示器上（0为主显示器，其余按显示器编号依次排列）
+    // 单窗口模式：0 为主显示器，其余为副显示器
+    int taskbar_display_index{ 0 };
+
+    // 所有显示器模式
+    bool show_taskbar_wnd_in_all_displays{ false };
+
+    // 旧版配置兼容字段，仅用于迁移旧配置
+    bool show_taskbar_wnd_in_secondary_display{ false };
+    int secondary_display_index{};
+
     bool value_right_align{ false };    //数值是否右对齐
     int digits_number{ 4 };             //数据位数
     bool horizontal_arrange{ true };    //水平排列

@@ -182,15 +182,29 @@ void CTrafficMonitorApp::LoadConfig()
     m_taskbar_data.specify_each_item_color = ini.GetBool(L"task_bar", L"specify_each_item_color", false);
     //m_cfg_data.m_tbar_show_cpu_memory = ini.GetBool(_T("task_bar"), _T("task_bar_show_cpu_memory"), false);
     m_taskbar_data.display_item.FromInt(ini.GetInt(L"task_bar", L"tbar_display_item", DisplayItemSet{ TDI_UP, TDI_DOWN }.ToInt()));
-    //任务栏窗口显示的显示器（0为主显示器，其余按显示器编号依次排列）
-    //如果配置文件中不存在该项，则从旧版本的配置项迁移
-    int taskbar_display_index = ini.GetInt(L"task_bar", L"taskbar_display_index", -1);
+    // 读取旧版显示器配置
+    m_taskbar_data.show_taskbar_wnd_in_secondary_display =
+        ini.GetBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", false);
+    m_taskbar_data.secondary_display_index =
+        ini.GetInt(L"task_bar", L"secondary_display_index", 0);
+
+    // 读取是否在所有显示器上显示任务栏窗口
+    m_taskbar_data.show_taskbar_wnd_in_all_displays =
+        ini.GetBool(L"task_bar", L"show_taskbar_wnd_in_all_displays", false);
+
+    // 优先读取新版显示器索引
+    int taskbar_display_index =
+        ini.GetInt(L"task_bar", L"taskbar_display_index", -1);
+
+    // 新版配置不存在时，从旧版配置迁移
     if (taskbar_display_index < 0)
     {
-        bool show_in_secondary_display = ini.GetBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", false);
-        int secondary_display_index = ini.GetInt(L"task_bar", L"secondary_display_index", 0);
-        taskbar_display_index = show_in_secondary_display ? (secondary_display_index + 1) : 0;
+        taskbar_display_index =
+            m_taskbar_data.show_taskbar_wnd_in_secondary_display
+            ? (m_taskbar_data.secondary_display_index + 1)
+            : 0;
     }
+
     m_taskbar_data.taskbar_display_index = taskbar_display_index;
 
     //不含温度监控的版本，不显示温度监控相关项目
@@ -402,11 +416,29 @@ void CTrafficMonitorApp::SaveConfig()
     ini.WriteInt(L"task_bar", L"tbar_display_item", m_taskbar_data.display_item.ToInt());
     ini.SaveFontData(L"task_bar", m_taskbar_data.font);
     //ini.WriteBool(L"task_bar", L"task_bar_swap_up_down", m_taskbar_data.swap_up_down);
-    ini.WriteInt(L"task_bar", L"taskbar_display_index", m_taskbar_data.taskbar_display_index);
-    //同时写入旧版本的配置项，以便降级到旧版本时依然可以正常使用
-    ini.WriteBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display", m_taskbar_data.taskbar_display_index > 0);
-    ini.WriteInt(L"task_bar", L"secondary_display_index", (std::max)(0, m_taskbar_data.taskbar_display_index - 1));
+    // 保存新版显示器配置
+    // 所有显示器模式下，旧版本降级时回退到主显示器
+    ini.WriteInt(L"task_bar", L"taskbar_display_index",
+        m_taskbar_data.show_taskbar_wnd_in_all_displays
+        ? 0
+        : m_taskbar_data.taskbar_display_index);
 
+    ini.WriteBool(L"task_bar", L"show_taskbar_wnd_in_all_displays",
+        m_taskbar_data.show_taskbar_wnd_in_all_displays);
+
+    // 保存旧版兼容配置
+    // 旧版本不支持所有显示器模式，此时降级为主显示器模式
+    bool legacy_show_in_secondary =
+        !m_taskbar_data.show_taskbar_wnd_in_all_displays &&
+        m_taskbar_data.taskbar_display_index > 0;
+
+    ini.WriteBool(L"task_bar", L"show_taskbar_wnd_in_secondary_display",
+        legacy_show_in_secondary);
+
+    ini.WriteInt(L"task_bar", L"secondary_display_index",
+        legacy_show_in_secondary
+        ? m_taskbar_data.taskbar_display_index - 1
+        : 0);
     ini.SaveDisplayStr(L"task_bar", m_taskbar_data.disp_str);
     ini.SavePluginDisplayStr(L"plugin_display_str_taskbar_window", m_taskbar_data.disp_str);
 

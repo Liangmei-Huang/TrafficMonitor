@@ -620,29 +620,64 @@ UINT CTaskBarDlg::ClassCheckWindowMonitorDPIAndHandle::dpi_y{0};
 HWND CTaskBarDlg::FindTaskbarHandle(bool& is_scendary_display)
 {
     is_scendary_display = false;
+    HWND hTaskbar = nullptr;
 
-    //枚举系统中所有的显示器
-    std::vector<MonitorDisplayInfo> displays;
-    CTaskbarHelper::GetAllDisplayInfo(displays);
-    if (displays.empty())
-        return ::FindWindow(_T("Shell_TrayWnd"), NULL);
-
-    //获取目标显示器
-    const MonitorDisplayInfo* p_target_display = CTaskbarHelper::FindDisplayByIndex(displays, theApp.m_taskbar_data.taskbar_display_index);
-    //目标显示器不存在（比如已经被断开）或者该显示器上没有任务栏（比如用户没有开启“在所有显示器上显示任务栏”）时，回退到主显示器
-    if (p_target_display == nullptr || !p_target_display->has_taskbar)
-        p_target_display = CTaskbarHelper::FindDisplayByIndex(displays, 0);
-
-    HWND hTaskbar = (p_target_display != nullptr) ? p_target_display->hTaskbar : nullptr;
-    if (hTaskbar == nullptr)
+    if (theApp.m_taskbar_data.show_taskbar_wnd_in_all_displays)
     {
-        //找不到目标显示器的任务栏，回退到主显示器的任务栏
-        hTaskbar = ::FindWindow(_T("Shell_TrayWnd"), NULL);
-        is_scendary_display = false;
+        if (m_taskbar_display_index >= 0 && CWindowsSettingHelper::IsTaskbarShowingInAllDisplays())
+        {
+            // 所有显示器模式：根据当前窗口的序号获取对应副显示器的任务栏
+            std::vector<HWND> secondary_taskbars;
+            CTaskbarHelper::GetAllSecondaryDisplayTaskbar(secondary_taskbars);
+
+            if (!secondary_taskbars.empty())
+            {
+                int index = m_taskbar_display_index;
+                if (index >= static_cast<int>(secondary_taskbars.size()))
+                    index = static_cast<int>(secondary_taskbars.size()) - 1;
+
+                hTaskbar = secondary_taskbars[index];
+                is_scendary_display = (hTaskbar != nullptr);
+            }
+        }
+        else
+        {
+            // 所有显示器模式的主窗口，绑定主显示器任务栏
+            std::vector<MonitorDisplayInfo> displays;
+            CTaskbarHelper::GetAllDisplayInfo(displays);
+
+            const MonitorDisplayInfo* p_primary_display =
+                CTaskbarHelper::FindDisplayByIndex(displays, 0);
+
+            if (p_primary_display != nullptr && p_primary_display->has_taskbar)
+                hTaskbar = p_primary_display->hTaskbar;
+        }
     }
     else
     {
-        is_scendary_display = !p_target_display->is_primary;
+        // 单窗口模式：根据设置选择目标显示器
+        std::vector<MonitorDisplayInfo> displays;
+        CTaskbarHelper::GetAllDisplayInfo(displays);
+
+        const MonitorDisplayInfo* p_target_display =
+            CTaskbarHelper::FindDisplayByIndex(displays, theApp.m_taskbar_data.taskbar_display_index);
+
+        // 目标显示器不存在或没有任务栏时，回退到主显示器
+        if (p_target_display == nullptr || !p_target_display->has_taskbar)
+            p_target_display = CTaskbarHelper::FindDisplayByIndex(displays, 0);
+
+        if (p_target_display != nullptr && p_target_display->has_taskbar)
+        {
+            hTaskbar = p_target_display->hTaskbar;
+            is_scendary_display = !p_target_display->is_primary;
+        }
+    }
+
+    if (hTaskbar == nullptr)
+    {
+        // 找不到目标显示器的任务栏时，回退到主显示器任务栏
+        hTaskbar = ::FindWindow(_T("Shell_TrayWnd"), NULL);
+        is_scendary_display = false;
     }
 
     return hTaskbar;
@@ -1300,7 +1335,7 @@ void CTaskBarDlg::OnInitMenu(CMenu* pMenu)
         }
     }
 
-    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_MENU_POPED_UP, 0, 0); //通知主窗口菜单已弹出
+    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_MENU_POPED_UP, (WPARAM)GetSafeHwnd(), 0); //通知主窗口菜单已弹出
 }
 
 BOOL CTaskBarDlg::PreTranslateMessage(MSG* pMsg)
@@ -1572,7 +1607,7 @@ void CTaskBarDlg::TryDrawGraph(IDrawCommon& drawer, const CRect& value_rect, Com
 void CTaskBarDlg::OnClose()
 {
     // TODO: 在此添加消息处理程序代码和/或调用默认值
-    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_WND_CLOSED, 0, 0);
+    ::SendMessage(theApp.m_pMainWnd->GetSafeHwnd(), WM_TASKBAR_WND_CLOSED, (WPARAM)GetSafeHwnd(), 0);
 
     CDialogEx::OnClose();
 }
