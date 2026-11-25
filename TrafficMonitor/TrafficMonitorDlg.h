@@ -3,6 +3,7 @@
 //
 
 #pragma once
+#include <atomic>
 #pragma comment (lib, "iphlpapi.lib")
 
 #include "NetworkInfoDlg.h"
@@ -59,8 +60,8 @@ protected:
 
     vector<NetWorkConection> m_connections; //保存获取到的要显示到“选择网卡”菜单项中的所有网络连接
     MIB_IFTABLE* m_pIfTable{};
-    DWORD m_dwSize{};	//m_pIfTable实际分配的字节数。GetIfTable失败时会把所需大小写回它的size参数，
-                        //所以调用GetIfTable时必须使用局部变量，不能直接传&m_dwSize
+    DWORD m_dwSize{}; //m_pIfTable实际分配的字节数。GetIfTable失败时会把所需大小写回它的size参数，
+    //所以调用GetIfTable时必须使用局部变量，不能直接传&m_dwSize
     int m_connection_selected{ 0 }; //要显示流量的连接的序号
     //保护 m_pIfTable / m_dwSize / m_connections / m_connection_selected 的临界区。
     //IniConnection() 会被 UI 线程（OnPowerBroadcast 的定时器、菜单、OnInitDialog）和监控线程
@@ -142,6 +143,9 @@ protected:
     bool m_is_ping_thread_exit{ false };    //ping线程退出标志
     CCriticalSection m_ping_data_lock;      //保护ping线程读取的显示项目设置
     static UINT MonitorThreadCallback(LPVOID dwUser);   //获取监控信息的线程函数
+    std::atomic<bool> m_resume_reinitialize{ false };
+    std::atomic<bool> m_resume_adapter_operational{ false };
+    unsigned int m_resume_retry_count{};
     bool m_monitor_data_required{ false };          //线程中需要获取监控数据标志，当需要获取监控数据时置为true，获取到一次监控数据时置为false
     bool m_is_thread_exit{ false }; //线程退出标志
     CEvent m_threadExitEvent;       //用于通知主线程工作线程已退出
