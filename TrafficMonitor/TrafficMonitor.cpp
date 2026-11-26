@@ -739,9 +739,10 @@ bool CTrafficMonitorApp::GetAutoRun(wstring* auto_run_path, bool task_scheduler)
                 //保存路径
                 *auto_run_path = buff;
                 //去掉前后的引号
-                if (auto_run_path->front() == L'\"')
+                if (!auto_run_path->empty() && auto_run_path->front() == L'\"')
                     *auto_run_path = auto_run_path->substr(1);
-                if (auto_run_path->back() = L'\"')
+
+                if (!auto_run_path->empty() && auto_run_path->back() == L'\"')
                     auto_run_path->pop_back();
             }
             return (m_module_path_reg == buff); //如果“TrafficMonitor”的值是当前程序的路径，就返回true，否则返回false
@@ -778,7 +779,12 @@ bool CTrafficMonitorApp::SetAutoRunByRegistry(bool auto_run)
         //删除前先检查注册表项是否存在，如果不存在，则直接返回
         wchar_t buff[256];
         ULONG size{ 256 };
-        if (key.QueryStringValue(APP_NAME, buff, &size) != ERROR_SUCCESS)
+        LONG result = key.QueryStringValue(APP_NAME, buff, &size);
+
+        if (result == ERROR_FILE_NOT_FOUND)
+            return true;
+
+        if (result != ERROR_SUCCESS)
             return false;
         if (key.DeleteValue(APP_NAME) != ERROR_SUCCESS)
         {
